@@ -1,0 +1,322 @@
+{
+  "name": "Lead intake: form to CRM with hot-lead follow-up",
+  "nodes": [
+    {
+      "id": "0334be2b-3aba-4886-9f21-31bba27359ae",
+      "name": "New lead form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "formTitle": "Tell us about your project",
+        "formDescription": "Fill in the form and we will get back to you within one business day.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Full name",
+              "placeholder": "Jane Smith",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Email",
+              "fieldType": "email",
+              "placeholder": "jane@company.com",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Company",
+              "placeholder": "Company name"
+            },
+            {
+              "fieldLabel": "Monthly budget (USD)",
+              "fieldType": "number",
+              "placeholder": "1500",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "What do you need help with?",
+              "fieldType": "textarea",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "webhookId": "21cd21ce-a527-4e8d-9f54-ba0065009aa5"
+    },
+    {
+      "id": "9d5c298b-7ce5-442a-bb0a-58644ca5bac1",
+      "name": "Clean and score lead",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "5e6cd4cc-7105-4788-ad27-43ff789b372e",
+              "name": "name",
+              "value": "={{ $json['Full name'].trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "76b65c15-4a88-4896-8fd6-739b87495251",
+              "name": "email",
+              "value": "={{ $json['Email'].trim().toLowerCase() }}",
+              "type": "string"
+            },
+            {
+              "id": "bdbfd863-b800-4e33-b463-b34a99d7a482",
+              "name": "company",
+              "value": "={{ ($json['Company'] || '').trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "8c6cff7d-2fe4-442e-9c01-07b3b46d0b38",
+              "name": "budget",
+              "value": "={{ Number($json['Monthly budget (USD)']) || 0 }}",
+              "type": "number"
+            },
+            {
+              "id": "5590e03f-326a-48d0-93ca-72f360460a5c",
+              "name": "message",
+              "value": "={{ $json['What do you need help with?'].trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "18d60fda-c309-4c1c-973f-3579b6a89f19",
+              "name": "priority",
+              "value": "={{ Number($json['Monthly budget (USD)']) >= 1000 ? 'Hot' : 'Normal' }}",
+              "type": "string"
+            },
+            {
+              "id": "3914a3a9-65be-433a-b271-5296156e38ea",
+              "name": "received_at",
+              "value": "={{ $now.toFormat('yyyy-LL-dd HH:mm') }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "cb88068d-bdf2-4d3c-90fe-bde2399b40f7",
+      "name": "Save lead to CRM",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "",
+          "cachedResultName": "Leads"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": null,
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "f7deceec-0f29-45d8-b6f4-ff11a71cfca8",
+      "name": "Hot lead?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "68556ee2-0740-47fb-bd2a-61665083b221",
+              "leftValue": "={{ $json.priority }}",
+              "rightValue": "Hot",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "5f71b1b4-0d75-41ad-86be-07c16f90c3e3",
+      "name": "Build follow-up task",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        960,
+        -110
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "258035fe-b9c5-4fdd-9779-598a618d1d91",
+              "name": "lead_name",
+              "value": "={{ $json.name }}",
+              "type": "string"
+            },
+            {
+              "id": "f48d078a-428a-4162-b1e5-845ad2af93a9",
+              "name": "lead_email",
+              "value": "={{ $json.email }}",
+              "type": "string"
+            },
+            {
+              "id": "c534ca28-250c-400e-bbef-a5503bb9c48f",
+              "name": "task",
+              "value": "={{ 'Call ' + $json.name + ' today - budget $' + $json.budget + '/month' }}",
+              "type": "string"
+            },
+            {
+              "id": "ef19323a-c9ef-4ec3-8f41-7284bc6976d7",
+              "name": "due",
+              "value": "={{ $now.plus({ hours: 4 }).toFormat('yyyy-LL-dd HH:mm') }}",
+              "type": "string"
+            },
+            {
+              "id": "2c2749d9-554f-435d-b0a7-22cc5a48c4f9",
+              "name": "status",
+              "value": "Open",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "bddf4a55-56a5-4807-bdb0-165d6cb68b87",
+      "name": "Create urgent task",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        -110
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "",
+          "cachedResultName": "Follow-up tasks"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": null,
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "ebeb82ca-c440-40fb-af81-2e3d55a15e66",
+      "name": "Normal lead - no action",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        960,
+        110
+      ],
+      "parameters": {}
+    }
+  ],
+  "connections": {
+    "New lead form": {
+      "main": [
+        [
+          {
+            "node": "Clean and score lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clean and score lead": {
+      "main": [
+        [
+          {
+            "node": "Save lead to CRM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save lead to CRM": {
+      "main": [
+        [
+          {
+            "node": "Hot lead?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hot lead?": {
+      "main": [
+        [
+          {
+            "node": "Build follow-up task",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Normal lead - no action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build follow-up task": {
+      "main": [
+        [
+          {
+            "node": "Create urgent task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
